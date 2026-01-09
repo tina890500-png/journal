@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>退休前 300 天日誌</title>
+
+<style>
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #f5f6f7;
+  padding: 16px;
+  margin: 0;
+}
+h1, h2 {
+  text-align: center;
+}
+.card {
+  background: white;
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 6px rgba(0,0,0,.08);
+}
+label {
+  font-weight: bold;
+  display: block;
+  margin-top: 12px;
+}
+textarea, input[type="date"] {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+  padding: 8px;
+  font-size: 16px;
+  margin-top: 6px;
+}
+.checklist input {
+  margin-right: 8px;
+}
+button {
+  width: 100%;
+  padding: 12px;
+  font-size: 18px;
+  border-radius: 10px;
+  border: none;
+  background: #4CAF50;
+  color: white;
+  margin-top: 12px;
+}
+.small {
+  font-size: 13px;
+  color: #666;
+}
+.week-item {
+  font-size: 14px;
+  border-bottom: 1px dashed #ddd;
+  padding: 6px 0;
+}
+</style>
+</head>
+
+<body>
+
+<h1>📔 退休前 300 天日誌</h1>
+<h2 id="countdown"></h2>
+
+<div class="card">
+  <label>日期</label>
+  <input type="date" id="date">
+
+  <label>今日一句話</label>
+  <textarea id="focus" rows="2"></textarea>
+
+  <label>今日心情</label>
+  <textarea id="mood" rows="2"></textarea>
+
+  <label>今天完成了什麼</label>
+  <textarea id="done" rows="3"></textarea>
+
+  <label>今日三件小事 ✔</label>
+  <div class="checklist">
+    <div><input type="checkbox" id="c1"> <input type="text" id="t1"></div>
+    <div><input type="checkbox" id="c2"> <input type="text" id="t2"></div>
+    <div><input type="checkbox" id="c3"> <input type="text" id="t3"></div>
+  </div>
+
+  <label>明天只做一件事</label>
+  <textarea id="tomorrow" rows="2"></textarea>
+
+  <button onclick="save()">💾 儲存</button>
+</div>
+
+<div class="card">
+  <h2>📅 最近 7 天完成紀錄</h2>
+  <div id="week"></div>
+</div>
+
+<div class="card">
+  <h2>📤 匯出全部日誌</h2>
+  <button onclick="exportTXT()">下載 TXT 檔</button>
+</div>
+
+<script>
+const retireDate = new Date("2026-10-10");
+const today = new Date();
+document.getElementById("countdown").innerText =
+  "距離退休還有 " + Math.ceil((retireDate - today)/(1000*60*60*24)) + " 天";
+
+const dateEl = document.getElementById("date");
+dateEl.value = today.toISOString().split("T")[0];
+
+function save(){
+  const data = {
+    focus: focus.value,
+    mood: mood.value,
+    done: done.value,
+    tomorrow: tomorrow.value,
+    checklist: [
+      {c:c1.checked, t:t1.value},
+      {c:c2.checked, t:t2.value},
+      {c:c3.checked, t:t3.value}
+    ]
+  };
+  localStorage.setItem("j-"+dateEl.value, JSON.stringify(data));
+  alert("已儲存");
+  loadWeek();
+}
+
+function load(){
+  const data = JSON.parse(localStorage.getItem("j-"+dateEl.value) || "{}");
+  focus.value = data.focus || "";
+  mood.value = data.mood || "";
+  done.value = data.done || "";
+  tomorrow.value = data.tomorrow || "";
+  if(data.checklist){
+    [c1,c2,c3].forEach((c,i)=>{
+      c.checked = data.checklist[i].c;
+      document.getElementById("t"+(i+1)).value = data.checklist[i].t;
+    });
+  }
+}
+
+dateEl.onchange = load;
+load();
+
+function loadWeek(){
+  week.innerHTML="";
+  for(let i=0;i<7;i++){
+    let d = new Date();
+    d.setDate(d.getDate()-i);
+    let k = "j-"+d.toISOString().split("T")[0];
+    let r = JSON.parse(localStorage.getItem(k)||"{}");
+    if(r.done){
+      week.innerHTML += `<div class="week-item">${k.slice(2)}：${r.done}</div>`;
+    }
+  }
+}
+loadWeek();
+
+function exportTXT(){
+  let out="";
+  for(let k in localStorage){
+    if(k.startsWith("j-")){
+      let d=JSON.parse(localStorage[k]);
+      out += `【${k.slice(2)}】\n${d.focus||""}\n完成：${d.done||""}\n\n`;
+    }
+  }
+  const blob=new Blob([out],{type:"text/plain"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="我的日誌.txt";
+  a.click();
+}
+</script>
+
+</body>
+</html>
