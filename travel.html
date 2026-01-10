@@ -17,6 +17,7 @@ button{margin-top:10px;padding:10px;width:100%;border:none;border-radius:8px;bac
 .item{border-bottom:1px dashed #ddd;padding:8px 0;font-size:14px;}
 .tag{background:#e0f2f1;padding:2px 6px;border-radius:6px;margin-right:4px;font-size:12px;}
 .small{font-size:12px;color:#666;}
+.action{cursor:pointer;margin-right:8px;}
 </style>
 </head>
 
@@ -25,14 +26,16 @@ button{margin-top:10px;padding:10px;width:100%;border:none;border-radius:8px;bac
 <h1>🌍 旅遊資料收集簿</h1>
 
 <div style="text-align:center">
-  <span class="tab active" onclick="filterTab('all')">全部</span>
-  <span class="tab" onclick="filterTab('國內')">國內</span>
-  <span class="tab" onclick="filterTab('國外')">國外</span>
-  <span class="tab" onclick="filterTab('是')">已到訪</span>
-  <span class="tab" onclick="filterTab('否')">未到訪</span>
+  <span class="tab active" onclick="filterTab('all',this)">全部</span>
+  <span class="tab" onclick="filterTab('國內',this)">國內</span>
+  <span class="tab" onclick="filterTab('國外',this)">國外</span>
+  <span class="tab" onclick="filterTab('是',this)">已到訪</span>
+  <span class="tab" onclick="filterTab('否',this)">未到訪</span>
 </div>
 
 <div class="card">
+  <input type="hidden" id="editKey">
+
   <label>地區類型</label>
   <select id="area">
     <option>國內</option>
@@ -40,7 +43,7 @@ button{margin-top:10px;padding:10px;width:100%;border:none;border-radius:8px;bac
   </select>
 
   <label>國家 / 縣市鄉鎮</label>
-  <input id="place" placeholder="例如：宜蘭南澳 / 日本長野">
+  <input id="place">
 
   <label>標題</label>
   <input id="title">
@@ -48,7 +51,7 @@ button{margin-top:10px;padding:10px;width:100%;border:none;border-radius:8px;bac
   <label>資料內容</label>
   <textarea id="content" rows="3"></textarea>
 
-  <label>參考網址（可多個）</label>
+  <label>參考網址</label>
   <textarea id="links" rows="2"></textarea>
 
   <label>關鍵字（逗號分隔）</label>
@@ -66,7 +69,7 @@ button{margin-top:10px;padding:10px;width:100%;border:none;border-radius:8px;bac
   <label>遊記心得</label>
   <textarea id="note" rows="3"></textarea>
 
-  <button onclick="save()">💾 儲存</button>
+  <button onclick="save()">💾 儲存 / 更新</button>
 </div>
 
 <div class="card">
@@ -79,13 +82,19 @@ button{margin-top:10px;padding:10px;width:100%;border:none;border-radius:8px;bac
   <div id="list"></div>
 </div>
 
+<div class="card">
+  <h2>💾 備份 / 還原</h2>
+  <button onclick="backup()">📤 匯出備份</button>
+  <input type="file" id="restoreFile" onchange="restore()" style="margin-top:10px">
+</div>
+
 <script>
 let currentTab="all";
 
-function filterTab(tab){
+function filterTab(tab,el){
   currentTab=tab;
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
-  event.target.classList.add('active');
+  el.classList.add('active');
   load();
 }
 
@@ -101,8 +110,9 @@ function save(){
     date:date.value,
     note:note.value
   };
-  localStorage.setItem("travel-"+Date.now(),JSON.stringify(data));
-  alert("已儲存");
+  const key = editKey.value || "travel-"+Date.now();
+  localStorage.setItem(key,JSON.stringify(data));
+  editKey.value="";
   load();
 }
 
@@ -110,30 +120,81 @@ function load(){
   list.innerHTML="";
   const q=search.value||"";
   for(let k in localStorage){
-    if(k.startsWith("travel-")){
-      const d=JSON.parse(localStorage[k]);
-     if (currentTab === "國內" || currentTab === "國外") {
-  if (d.area !== currentTab) continue;
-}
-if (currentTab === "是" || currentTab === "否") {
-  if (d.visited !== currentTab) continue;
-}
-      if(JSON.stringify(d).includes(q)){
-        const mapLink=`https://www.google.com/maps/search/${encodeURIComponent(d.place)}`;
-        list.innerHTML+=`
-        <div class="item">
-          <strong>${d.title}</strong><br>
-          <span class="small">${d.area}｜${d.place}</span><br>
-          ${d.tags.split(",").map(t=>`<span class="tag">${t}</span>`).join("")}
-          ${d.visited==="是"?"✔ 已到訪":""}
-          <div class="small">
-            <a href="${mapLink}" target="_blank">📍 地圖</a>
-          </div>
-        </div>`;
-      }
+    if(!k.startsWith("travel-")) continue;
+    const d=JSON.parse(localStorage[k]);
+
+    if(currentTab==="國內"||currentTab==="國外"){
+      if(d.area!==currentTab) continue;
     }
+    if(currentTab==="是"||currentTab==="否"){
+      if(d.visited!==currentTab) continue;
+    }
+    if(JSON.stringify(d).indexOf(q)===-1) continue;
+
+    list.innerHTML+=`
+    <div class="item">
+      <strong>${d.title}</strong><br>
+      <span class="small">${d.area}｜${d.place}</span><br>
+      ${d.tags.split(",").map(t=>`<span class="tag">${t}</span>`).join("")}
+      ${d.visited==="是"?"✔ 已到訪":""}
+      <div class="small">
+        <span class="action" onclick="editItem('${k}')">✏️ 編輯</span>
+        <span class="action" onclick="removeItem('${k}')">🗑 刪除</span>
+        <a href="https://www.google.com/maps/search/${encodeURIComponent(d.place)}" target="_blank">📍 地圖</a>
+      </div>
+    </div>`;
   }
 }
+
+function editItem(key){
+  const d=JSON.parse(localStorage[key]);
+  editKey.value=key;
+  area.value=d.area;
+  place.value=d.place;
+  title.value=d.title;
+  content.value=d.content;
+  links.value=d.links;
+  tags.value=d.tags;
+  visited.value=d.visited;
+  date.value=d.date;
+  note.value=d.note;
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function removeItem(key){
+  if(confirm("確定要刪除這筆資料？")){
+    localStorage.removeItem(key);
+    load();
+  }
+}
+
+function backup(){
+  const data={};
+  for(let k in localStorage){
+    if(k.startsWith("travel-")) data[k]=localStorage[k];
+  }
+  const blob=new Blob([JSON.stringify(data)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="travel_backup.json";
+  a.click();
+}
+
+function restore(){
+  const file=restoreFile.files[0];
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const data=JSON.parse(e.target.result);
+    for(let k in data){
+      localStorage.setItem(k,data[k]);
+    }
+    load();
+    alert("還原完成");
+  };
+  reader.readAsText(file);
+}
+
 load();
 </script>
 
