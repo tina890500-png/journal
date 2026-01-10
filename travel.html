@@ -112,9 +112,12 @@ function load(){
   for(let k in localStorage){
     if(k.startsWith("travel-")){
       const d=JSON.parse(localStorage[k]);
-      if(currentTab!=="all"){
-        if(d.area!==currentTab && d.visited!==currentTab) continue;
-      }
+     if (currentTab === "國內" || currentTab === "國外") {
+  if (d.area !== currentTab) continue;
+}
+if (currentTab === "是" || currentTab === "否") {
+  if (d.visited !== currentTab) continue;
+}
       if(JSON.stringify(d).includes(q)){
         const mapLink=`https://www.google.com/maps/search/${encodeURIComponent(d.place)}`;
         list.innerHTML+=`
