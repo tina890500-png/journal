@@ -69,7 +69,7 @@ button{margin-top:10px;padding:10px;width:100%;border:none;border-radius:8px;bac
   <label>遊記心得</label>
   <textarea id="note" rows="3"></textarea>
 
-  <button onclick="save()">💾 儲存 / 更新</button>
+  <button onclick="save()">💾 儲存</button>
 </div>
 
 <div class="card">
@@ -83,8 +83,9 @@ button{margin-top:10px;padding:10px;width:100%;border:none;border-radius:8px;bac
 </div>
 
 <div class="card">
-  <h2>💾 備份 / 還原</h2>
-  <button onclick="backup()">📤 匯出備份</button>
+  <h2>📦 匯出 / 備份</h2>
+  <button onclick="backupJSON()">📤 備份（JSON）</button>
+  <button onclick="exportCSV()">📊 匯出 Excel（CSV）</button>
   <input type="file" id="restoreFile" onchange="restore()" style="margin-top:10px">
 </div>
 
@@ -98,8 +99,22 @@ function filterTab(tab,el){
   load();
 }
 
+function clearForm(){
+  editKey.value="";
+  area.value="國內";
+  place.value="";
+  title.value="";
+  content.value="";
+  links.value="";
+  tags.value="";
+  visited.value="否";
+  date.value="";
+  note.value="";
+}
+
 function save(){
   const data={
+    id: editKey.value || "travel-"+Date.now(),
     area:area.value,
     place:place.value,
     title:title.value,
@@ -110,9 +125,8 @@ function save(){
     date:date.value,
     note:note.value
   };
-  const key = editKey.value || "travel-"+Date.now();
-  localStorage.setItem(key,JSON.stringify(data));
-  editKey.value="";
+  localStorage.setItem(data.id,JSON.stringify(data));
+  clearForm();
   load();
 }
 
@@ -135,7 +149,7 @@ function load(){
     <div class="item">
       <strong>${d.title}</strong><br>
       <span class="small">${d.area}｜${d.place}</span><br>
-      ${d.tags.split(",").map(t=>`<span class="tag">${t}</span>`).join("")}
+      ${d.tags.split(",").filter(t=>t).map(t=>`<span class="tag">${t}</span>`).join("")}
       ${d.visited==="是"?"✔ 已到訪":""}
       <div class="small">
         <span class="action" onclick="editItem('${k}')">✏️ 編輯</span>
@@ -148,7 +162,7 @@ function load(){
 
 function editItem(key){
   const d=JSON.parse(localStorage[key]);
-  editKey.value=key;
+  editKey.value=d.id;
   area.value=d.area;
   place.value=d.place;
   title.value=d.title;
@@ -162,38 +176,73 @@ function editItem(key){
 }
 
 function removeItem(key){
-  if(confirm("確定要刪除這筆資料？")){
+  if(confirm("確定刪除？")){
     localStorage.removeItem(key);
     load();
   }
 }
 
-function backup(){
-  const data={};
+/* ===== 備份（人類可讀） ===== */
+function backupJSON(){
+  const arr=[];
   for(let k in localStorage){
-    if(k.startsWith("travel-")) data[k]=localStorage[k];
+    if(k.startsWith("travel-")){
+      arr.push(JSON.parse(localStorage[k]));
+    }
   }
-  const blob=new Blob([JSON.stringify(data)],{type:"application/json"});
+  const json="\uFEFF"+JSON.stringify(arr,null,2);
+  download(json,"travel_backup.json","application/json;charset=utf-8;");
+  localStorage.setItem("lastBackup",new Date().toISOString().slice(0,10));
+}
+
+/* ===== 匯出 Excel（CSV） ===== */
+function exportCSV(){
+  let csv="\uFEFF地區,地點,標題,內容,網址,關鍵字,是否到訪,日期,心得\n";
+  for(let k in localStorage){
+    if(k.startsWith("travel-")){
+      const d=JSON.parse(localStorage[k]);
+      csv+=`${d.area},${d.place},${d.title},${d.content},${d.links},${d.tags},${d.visited},${d.date},${d.note}\n`;
+    }
+  }
+  download(csv,"travel.xlsx.csv","text/csv;charset=utf-8;");
+}
+
+function download(content,filename,type){
+  const blob=new Blob([content],{type});
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
-  a.download="travel_backup.json";
+  a.download=filename;
   a.click();
 }
 
+/* ===== 還原 ===== */
 function restore(){
   const file=restoreFile.files[0];
   if(!file) return;
   const reader=new FileReader();
   reader.onload=e=>{
-    const data=JSON.parse(e.target.result);
-    for(let k in data){
-      localStorage.setItem(k,data[k]);
-    }
+    const arr=JSON.parse(e.target.result);
+    arr.forEach(d=>{
+      localStorage.setItem(d.id,JSON.stringify(d));
+    });
     load();
     alert("還原完成");
   };
   reader.readAsText(file);
 }
+
+/* ===== 每日提醒備份 ===== */
+(function(){
+  const today=new Date().toISOString().slice(0,10);
+  const last=localStorage.getItem("lastBackup");
+  if(last!==today){
+    setTimeout(()=>{
+      if(confirm("今天尚未備份旅遊資料，要現在備份嗎？")){
+        backupJSON();
+      }
+    },800);
+  }
+})();
 
 load();
 </script>
